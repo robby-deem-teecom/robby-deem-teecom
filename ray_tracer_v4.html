@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Acoustic Ray Tracer v4</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background:#0d1117; color:#e0e0e0; font-family:'Segoe UI',system-ui,sans-serif; display:flex; height:100vh; overflow:hidden; }
+
+#panel { width:278px; min-width:278px; background:#161b22; border-right:1px solid #21262d; display:flex; flex-direction:column; overflow:hidden; }
+#phdr { padding:11px 14px; border-bottom:1px solid #21262d; display:flex; justify-content:space-between; align-items:center; flex-shrink:0; }
+#phdr h1 { font-size:12px; font-weight:700; color:#e94560; text-transform:uppercase; letter-spacing:2px; }
+.utog { display:flex; border:1px solid #30363d; border-radius:4px; overflow:hidden; }
+.ubtn { padding:3px 9px; font-size:10px; font-weight:700; cursor:pointer; background:transparent; color:#8b949e; border:none; transition:all 0.15s; }
+.ubtn.active { background:#1f6feb; color:#fff; }
+
+#pbody { flex:1; overflow-y:auto; padding:12px 14px; }
+#pbody::-webkit-scrollbar { width:4px; }
+#pbody::-webkit-scrollbar-thumb { background:#30363d; border-radius:2px; }
+
+.sec { margin-bottom:14px; }
+.st { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1.5px; color:#58a6ff; border-bottom:1px solid #21262d; padding-bottom:5px; margin-bottom:9px; }
+
+.dr { display:flex; align-items:center; gap:7px; margin-bottom:7px; font-size:11px; color:#8b949e; }
+.dr input[type=number] { width:62px; background:#0d1117; border:1px solid #30363d; color:#e0e0e0; padding:4px 6px; border-radius:4px; font-size:11px; }
+.dr input[type=number]:focus { outline:none; border-color:#58a6ff; }
+.ulbl { color:#484f58; font-size:10px; }
+
+select { width:100%; background:#0d1117; border:1px solid #30363d; color:#e0e0e0; padding:5px 8px; border-radius:4px; font-size:11px; margin-bottom:8px; cursor:pointer; }
+select:focus { outline:none; border-color:#58a6ff; }
+
+.sr { margin-bottom:9px; }
+.sr label { display:flex; justify-content:space-between; font-size:11px; color:#8b949e; margin-bottom:3px; }
+.sr label span { color:#e0e0e0; font-weight:600; }
+input[type=range] { width:100%; accent-color:#58a6ff; cursor:pointer; }
+
+/* Radio buttons */
+.radio-row { display:flex; flex-direction:column; gap:5px; margin-bottom:8px; }
+.radio-row label { display:flex; align-items:center; gap:6px; font-size:11px; color:#8b949e; cursor:pointer; }
+.radio-row input[type=radio] { accent-color:#58a6ff; }
+
+/* Band buttons */
+.band-btns { display:flex; gap:3px; flex-wrap:wrap; margin-bottom:8px; }
+.bbtn { padding:3px 6px; border:1px solid #30363d; background:#0d1117; color:#8b949e; border-radius:3px; font-size:10px; cursor:pointer; transition:all 0.15s; }
+.bbtn.active { background:#1f6feb; border-color:#58a6ff; color:#fff; }
+.bbtn:hover:not(.active) { border-color:#484f58; color:#e0e0e0; }
+
+/* Band inputs grid */
+.band-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+.brow { display:flex; align-items:center; gap:4px; font-size:10px; color:#8b949e; }
+.brow span { min-width:38px; }
+.balpha { width:52px; background:#0d1117; border:1px solid #30363d; color:#e0e0e0; padding:3px 5px; border-radius:3px; font-size:10px; }
+.balpha:focus { outline:none; border-color:#58a6ff; }
+
+/* Entity lists */
+.elist { display:flex; flex-direction:column; gap:5px; margin-bottom:7px; }
+.eitem { display:flex; align-items:center; gap:5px; padding:5px 7px; border-radius:5px; border:1px solid #21262d; background:#0d1117; cursor:pointer; transition:border-color 0.15s; font-size:11px; color:#8b949e; }
+.eitem:hover { border-color:#30363d; }
+.eitem.sel { border-color:#58a6ff; background:rgba(88,166,255,0.05); color:#e0e0e0; }
+.edot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.elabel { font-weight:700; min-width:18px; font-size:11px; }
+.epos { flex:1; font-size:10px; color:#484f58; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.tbtn { padding:2px 6px; border-radius:3px; border:1px solid #30363d; background:transparent; color:#8b949e; font-size:10px; cursor:pointer; transition:all 0.15s; white-space:nowrap; }
+.tbtn:hover { border-color:#ff7b72; color:#ff7b72; }
+.tbtn.place:hover,.tbtn.place.on { border-color:#39d353; color:#39d353; }
+.tbtn.place.on { background:rgba(57,211,83,0.1); }
+
+.ectrl { background:#0d1117; border:1px solid #21262d; border-radius:5px; padding:8px; margin-top:4px; margin-bottom:4px; }
+.ect { font-size:10px; color:#484f58; margin-bottom:8px; text-transform:uppercase; letter-spacing:1px; }
+
+.addbtn { width:100%; padding:6px; border:1px dashed #30363d; border-radius:5px; background:transparent; color:#8b949e; font-size:11px; cursor:pointer; transition:all 0.15s; text-align:center; margin-top:4px; }
+.addbtn:hover { border-color:#39d353; color:#39d353; }
+.addbtn:disabled { opacity:.35; cursor:not-allowed; }
+.addbtn:disabled:hover { border-color:#30363d; color:#8b949e; }
+
+/* Element add buttons */
+.el-btns { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:8px; }
+.el-btn { padding:6px 4px; border:1px solid #30363d; border-radius:4px; background:#0d1117; color:#8b949e; font-size:10px; cursor:pointer; transition:all 0.15s; text-align:center; }
+.el-btn:hover { border-color:#58a6ff; color:#e0e0e0; }
+.el-btn.on { border-color:#39d353; color:#39d353; background:rgba(57,211,83,0.08); }
+
+/* Toggles */
+.trow { display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#8b949e; margin-bottom:8px; }
+.tog { position:relative; width:34px; height:18px; flex-shrink:0; }
+.tog input { display:none; }
+.tsl { position:absolute; inset:0; background:#21262d; border:1px solid #30363d; border-radius:18px; cursor:pointer; transition:.2s; }
+.tsl:before { content:''; position:absolute; width:12px; height:12px; background:#8b949e; border-radius:50%; top:2px; left:2px; transition:.2s; }
+.tog input:checked+.tsl { background:#1f6feb; border-color:#58a6ff; }
+.tog input:checked+.tsl:before { background:#fff; transform:translateX(16px); }
+
+.legend { display:flex; flex-direction:column; gap:4px; }
+.li { display:flex; align-items:center; gap:8px; font-size:11px; color:#8b949e; }
+.ll { width:22px; height:3px; border-radius:2px; flex-shrink:0; }
+.stats { font-size:11px; color:#8b949e; line-height:2.1; }
+.stats strong { color:#e0e0e0; }
+.hint { font-size:10px; color:#484f58; margin-top:4px; line-height:1.5; font-style:italic; }
+
+.fullbtn { width:100%; padding:6px; border:1px solid #30363d; border-radius:4px; background:#0d1117; color:#8b949e; font-size:11px; cursor:pointer; transition:all .15s; text-align:center; margin-bottom:4px; }
+.fullbtn:hover { border-color:#ff6b35; color:#ff6b35; }
+.fullbtn.on { border-color:#ff6b35; color:#ff6b35; background:rgba(255,107,53,0.08); }
+.resetbtn { padding:4px 10px; border:1px solid #30363d; border-radius:4px; background:transparent; color:#8b949e; font-size:10px; font-weight:700; cursor:pointer; transition:all .15s; }
+.resetbtn:hover { border-color:#ff7b72; color:#ff7b72; background:rgba(255,123,114,0.08); }
+
+/* Canvas area */
+#wrap { flex:1; display:flex; align-items:center; justify-content:center; background:#0d1117; padding:20px; overflow:hidden; position:relative; }
+canvas { display:block; }
+#statusbar { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); background:rgba(22,27,34,.94); border:1px solid #30363d; border-radius:6px; padding:6px 14px; font-size:11px; color:#39d353; pointer-events:none; display:none; white-space:nowrap; }
+#statusbar button { pointer-events:all; }
+#nohits { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(13,17,23,.9); border:1px solid #30363d; border-radius:8px; padding:12px 20px; font-size:12px; color:#8b949e; pointer-events:none; display:none; text-align:center; }
+#nohits span { font-size:10px; color:#484f58; display:block; margin-top:4px; }
+</style>
+</head>
+<body>
+
+<!-- ═══ PANEL ═══ -->
+<div id="panel">
+  <div id="phdr">
+    <h1>⬡ Ray Tracer v4</h1>
+    <button class="resetbtn" onclick="resetAll()" title="Reset simulation">↺ Reset</button>
+    <div class="utog">
+      <button class="ubtn active" id="btnM"  onclick="setUnits('metric')">m</button>
+      <button class="ubtn"        id="btnFt" onclick="setUnits('imperial')">ft</button>
+    </div>
+  </div>
+
+  <div id="pbody">
+
+    <!-- ROOM -->
+    <div class="sec">
+      <div class="st">Room</div>
+      <select id="shapeSelect" onchange="onShapeChange()">
+        <option value="rectangle">Rectangle</option>
+        <option value="trapezoid">Trapezoid — angled walls</option>
+        <option value="lshape">L-Shape</option>
+        <option value="fan">Fan / Lecture Hall</option>
+        <option value="circle">Circle / Round Room</option>
+        <option value="custom">Custom (Draw)</option>
+      </select>
+      <div class="dr"><span>Width</span>
+        <input type="number" id="inW" value="12" min="2" max="100" step="0.5" onchange="onDim('W',this)">
+        <span class="ulbl" id="lblW">m</span></div>
+      <div class="dr"><span>Depth</span>
+        <input type="number" id="inH" value="9"  min="2" max="100" step="0.5" onchange="onDim('H',this)">
+        <span class="ulbl" id="lblH">m</span></div>
+      <div id="customUI" style="display:none">
+        <button class="fullbtn" id="btnDrawRoom" onclick="startDrawRoom()">✏️ Draw Room Shape</button>
+        <div class="hint" id="customHint">Select "Custom" then click above to draw.</div>
+      </div>
+    </div>
+
+    <!-- ABSORPTION -->
+    <div class="sec">
+      <div class="st">Absorption</div>
+      <div class="radio-row">
+        <label><input type="radio" name="absMode" value="simple" checked onchange="onAbsMode('simple')"> Simple — single coefficient</label>
+        <label><input type="radio" name="absMode" value="detailed" onchange="onAbsMode('detailed')"> Detailed — per octave band</label>
+      </div>
+      <div id="absSimple">
+        <div class="sr">
+          <label>Room Wall α <span id="simAlphaVal">0.10</span></label>
+          <input type="range" id="simAlpha" min="0" max="1" value="0.1" step="0.01" oninput="onSimAlpha(this)">
+        </div>
+      </div>
+      <div id="absDetailed" style="display:none">
+        <div style="font-size:10px;color:#8b949e;margin-bottom:5px">Visualise band:</div>
+        <div class="band-btns" id="bandBtns"></div>
+        <div style="font-size:10px;color:#8b949e;margin-bottom:5px">Room Wall α by octave:</div>
+        <div class="band-grid" id="bandInputs"></div>
+      </div>
+    </div>
+
+    <!-- SOURCES -->
+    <div class="sec">
+      <div class="st">Sources</div>
+      <div class="elist" id="srcList"></div>
+      <button class="addbtn" id="btnAddSrc" onclick="addSource()">+ Add Source</button>
+      <div class="ectrl">
+        <div class="ect" id="srcCtrlTitle">Source 1 Settings</div>
+        <div class="sr"><label>Direction <span id="sdirVal">0°</span></label>
+          <input type="range" id="sdir" min="0" max="359" value="0" oninput="onSDir(this)"></div>
+        <div class="sr"><label>Directivity <span id="sdaVal">360°</span></label>
+          <input type="range" id="sda" min="20" max="360" value="360" step="5" oninput="onSDA(this)"></div>
+        <div class="hint">↑ Increase ray count below to reduce gaps at narrow angles</div>
+      </div>
+    </div>
+
+    <!-- RAYS -->
+    <div class="sec">
+      <div class="st">Rays</div>
+      <div class="sr"><label>Number of Rays <span id="nrVal">120</span></label>
+        <input type="range" id="nr" min="20" max="360" value="120" step="10" oninput="onNR(this)"></div>
+      <div class="sr"><label>Max Reflection Order <span id="mrVal">5</span></label>
+        <input type="range" id="mr" min="1" max="8" value="5" oninput="onMR(this)"></div>
+    </div>
+
+    <!-- RECEIVERS -->
+    <div class="sec">
+      <div class="st">Receivers</div>
+      <div class="elist" id="rcvList"></div>
+      <button class="addbtn" id="btnAddRcv" onclick="addReceiver()">+ Add Receiver</button>
+      <div class="ectrl">
+        <div class="ect" id="rcvCtrlTitle">Receiver 1 Settings</div>
+        <div class="sr"><label>Radius <span id="rradVal">0.5m</span></label>
+          <input type="range" id="rrad" min="0.1" max="5" value="0.5" step="0.1" oninput="onRRad(this)"></div>
+      </div>
+    </div>
+
+    <!-- INTERIOR ELEMENTS -->
+    <div class="sec">
+      <div class="st">Interior Elements</div>
+      <div class="el-btns">
+        <button class="el-btn" id="elbtn-line-reflector"  onclick="startAddEl('line','reflector')">➕ Line Reflector</button>
+        <button class="el-btn" id="elbtn-line-absorber"   onclick="startAddEl('line','absorber')">🔲 Line Absorber</button>
+        <button class="el-btn" id="elbtn-arc-reflector"   onclick="startAddEl('arc','reflector')">↪ Arc Reflector</button>
+        <button class="el-btn" id="elbtn-arc-absorber"    onclick="startAddEl('arc','absorber')">🌙 Arc Absorber</button>
+      </div>
+      <div class="elist" id="elList"><div style="font-size:10px;color:#484f58;text-align:center;padding:4px">No elements yet</div></div>
+      <div class="ectrl" id="elCtrl" style="display:none">
+        <div class="ect" id="elCtrlTitle">Element Settings</div>
+        <div class="sr"><label>Absorption α <span id="elAlphaVal">0.05</span></label>
+          <input type="range" id="elAlpha" min="0" max="1" value="0.05" step="0.01" oninput="onElAlpha(this)"></div>
+      </div>
+    </div>
+
+    <!-- DISPLAY -->
+    <div class="sec">
+      <div class="st">Display</div>
+      <div class="trow"><span>Show Ray Energy Decay</span>
+        <label class="tog"><input type="checkbox" id="cbEnergy" checked onchange="onCB('showEnergy',this)"><div class="tsl"></div></label></div>
+      <div class="trow"><span>Highlight Receiver Hits</span>
+        <label class="tog"><input type="checkbox" id="cbHits" onchange="onCB('showHits',this)"><div class="tsl"></div></label></div>
+      <div class="trow"><span>Show Hits Only</span>
+        <label class="tog"><input type="checkbox" id="cbOnly" onchange="onCB('hitsOnly',this)"><div class="tsl"></div></label></div>
+    </div>
+
+    <!-- LEGEND -->
+    <div class="sec">
+      <div class="st">Reflection Order</div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <!-- STATS -->
+    <div class="sec">
+      <div class="st">Statistics</div>
+      <div class="stats" id="stats"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══ CANVAS ═══ -->
+<div id="wrap">
+  <canvas id="canvas"></canvas>
+  <div id="statusbar"></div>
+  <div id="nohits">No rays reaching any receiver<span>Try enlarging receiver radius or repositioning</span></div>
+</div>
+
+<script>
+// ─── Constants ───────────────────────────────────────────────────────────────
+const BANDS      = [63, 125, 250, 500, 1000, 2000, 4000];
+const BLBLS      = ['63','125','250','500','1k','2k','4k'];
+const SRC_COLS   = ['#ff6b35','#ff69b4','#ffd700','#7fff00'];
+const RCV_COLS   = ['#58a6ff','#bc8cff','#00cfff','#39d353'];
+const ORD_COLS   = ['#ffffff','#39d353','#00cfff','#58a6ff','#bc8cff','#ff7b72','#ffa657','#f0e68c','#ff69b4'];
+const ORD_ALPHA  = [1.0, 0.85, 0.72, 0.58, 0.44, 0.32, 0.22, 0.15, 0.10];
+const ORD_LABELS = ['Direct','1st','2nd','3rd','4th','5th','6th','7th','8th'];
+const M2FT       = 3.28084;
+
+function defDetAlpha() {
+  return { 63:0.05, 125:0.07, 250:0.10, 500:0.12, 1000:0.15, 2000:0.18, 4000:0.20 };
+}
+
+// ─── State ───────────────────────────────────────────────────────────────────
+const S = {
+  units: 'metric', shape: 'rectangle', roomW: 12, roomH: 9,
+  customVerts: null,
+  absMode: 'simple', simAlpha: 0.10, detAlpha: defDetAlpha(), viewBand: 500,
+  sources:   [{ id:1, x:3,   y:4.5, dir:0, da:360 }],
+  receivers: [{ id:1, x:9,   y:4.5, radius:0.5 }],
+  elements:  [],
+  selSrc:0, selRcv:0, selEl:-1,
+  numRays:120, maxRef:5,
+  showEnergy:true, showHits:false, hitsOnly:false,
+  placeMode: null,
+  dw: { mode:'idle', pts:[], role:null, elType:null, mp:null },
+  drag: { active:false, type:null, idx:-1 },
+};
+
+const canvas = document.getElementById('canvas');
+const ctx    = canvas.getContext('2d');
+let PX = 60;
+const PAD = 24;
+
+// ─── Units ───────────────────────────────────────────────────────────────────
+const disp  = m  => S.units==='imperial' ? +(m * M2FT).toFixed(1) : +m.toFixed(2);
+const fromD = v  => S.units==='imperial' ? v / M2FT : +v;
+const uLbl  = () => S.units==='imperial' ? 'ft' : 'm';
+
+function setUnits(u) {
+  S.units = u;
+  $('btnM').classList.toggle('active', u==='metric');
+  $('btnFt').classList.toggle('active', u==='imperial');
+  $('inW').value = disp(S.roomW);
+  $('inH').value = disp(S.roomH);
+  ['lblW','lblH'].forEach(id => $(id).textContent = uLbl());
+  refreshRcvRad(); renderSrcList(); renderRcvList(); draw();
+}
+
+// ─── Absorption helpers ───────────────────────────────────────────────────────
+const wallAlpha = () => S.absMode==='simple' ? S.simAlpha : S.detAlpha[S.viewBand];
+const elemAlpha = el =>
+  S.absMode==='simple' ? (el.alpha ?? 0.05)
+  : ((el.alphaByBand ?? {})[S.viewBand] ?? el.alpha ?? 0.05);
+
+// ─── Room geometry ────────────────────────────────────────────────────────────
+function getRoomVerts() {
+  const W = S.roomW, H = S.roomH;
+  switch(S.shape) {
+    case 'rectangle': return [[0,0],[W,0],[W,H],[0,H]];
+    case 'trapezoid': { const t=W*0.18; return [[0,0],[W,0],[W-t,H],[t,H]]; }
+    case 'lshape':    { const nx=W*0.58,ny=H*0.52; return [[0,0],[W,0],[W,ny],[nx,ny],[nx,H],[0,H]]; }
+    case 'fan':       return [[0,H*0.25],[W,0],[W,H],[0,H*0.75]];
+    case 'circle': {
+      const cx=W/2, cy=H/2, r=Math.min(W,H)/2;
+      return Array.from({length:72}, (_,i) => {
+        const a=(i/72)*2*Math.PI; return [cx+r*Math.cos(a), cy+r*Math.sin(a)];
+      });
+    }
+    case 'custom': return S.customVerts ?? [[0,0],[W,0],[W,H],[0,H]];
+    default:          return [[0,0],[W,0],[W,H],[0,H]];
+  }
+}
+
+function vertsToSegs(verts) {
+  return verts.map((v,i) => {
+    const n = verts[(i+1)%verts.length];
+    return { type:'seg', x1:v[0], y1:v[1], x2:n[0], y2:n[1] };
+  });
+}
+
+// ─── Collision math ───────────────────────────────────────────────────────────
+function raySegT(rx,ry,rdx,rdy, x1,y1,x2,y2) {
+  const ex=x2-x1, ey=y2-y1, d=rdx*ey-rdy*ex;
+  if (Math.abs(d) < 1e-10) return null;
+  const t=((x1-rx)*ey-(y1-ry)*ex)/d, s=((x1-rx)*rdy-(y1-ry)*rdx)/d;
+  return (t>1e-7 && s>=-1e-6 && s<=1+1e-6) ? t : null;
+}
+
+function rayArcT(rx,ry,rdx,rdy, el) {
+  const fx=rx-el.cx, fy=ry-el.cy;
+  const b=2*(fx*rdx+fy*rdy), c=fx*fx+fy*fy-el.r*el.r;
+  const disc=b*b-4*c;
+  if (disc<0) return null;
+  const sq=Math.sqrt(disc);
+  let best=null;
+  for (const t of [(-b-sq)/2, (-b+sq)/2]) {
+    if (t<1e-7 || (best!==null && t>=best)) continue;
+    const hx=rx+t*rdx, hy=ry+t*rdy;
+    let ang=Math.atan2(hy-el.cy, hx-el.cx);
+    while(ang < el.a0)          ang += 2*Math.PI;
+    while(ang > el.a0+2*Math.PI) ang -= 2*Math.PI;
+    if (ang <= el.a0+el.span) best=t;
+  }
+  return best;
+}
+
+function arcFromBow(x1,y1, x2,y2, mx,my) {
+  const ax=x2-x1, ay=y2-y1, bx=mx-x1, by=my-y1;
+  const D=2*(ax*by - ay*bx);
+  if (Math.abs(D)<1e-8) return null;
+  const aa=ax*ax+ay*ay, bb=bx*bx+by*by;
+  const ux=(by*aa - ay*bb)/D, uy=(ax*bb - bx*aa)/D;
+  const cx=x1+ux, cy=y1+uy, r=Math.sqrt(ux*ux+uy*uy);
+  if (r<0.05) return null;
+  const a0=Math.atan2(y1-cy,x1-cx);
+  const a_end=Math.atan2(y2-cy,x2-cx);
+  const a_m=Math.atan2(my-cy,mx-cx);
+  let span_ccw=((a_end-a0)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
+  if (span_ccw<1e-6) span_ccw=2*Math.PI;
+  const span_m=((a_m-a0)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
+  if (span_m<span_ccw) return {cx,cy,r,a0,span:span_ccw};
+  return {cx,cy,r,a0:a_end,span:2*Math.PI-span_ccw};
+}
+
+function getNormal(c, hx, hy, rdx, rdy) {
+  let nx, ny;
+  if (c.type==='seg') {
+    const wdx=c.x2-c.x1, wdy=c.y2-c.y1, len=Math.sqrt(wdx*wdx+wdy*wdy);
+    nx=-wdy/len; ny=wdx/len;
+  } else {
+    nx=(hx-c.cx)/c.r; ny=(hy-c.cy)/c.r;
+  }
+  if (rdx*nx+rdy*ny > 0) { nx=-nx; ny=-ny; }
+  return [nx, ny];
+}
+
+// ─── Build collider list ──────────────────────────────────────────────────────
+function getColliders() {
+  const wa = wallAlpha();
+  const walls = vertsToSegs(getRoomVerts()).map(w => ({ ...w, alpha:wa }));
+  const elCols = S.elements.map(el => {
+    const a = elemAlpha(el);
+    if (el.elType==='line') return { type:'seg', x1:el.x1,y1:el.y1,x2:el.x2,y2:el.y2, alpha:a };
+    if (el.elType==='arc')  return { type:'arc', cx:el.cx,cy:el.cy,r:el.r,a0:el.a0,span:el.span, alpha:a };
+    return null;
+  }).filter(Boolean);
+  return [...walls, ...elCols];
+}
+
+// ─── Ray casting with energy attenuation ─────────────────────────────────────
+function castRay(sx, sy, dx, dy, colliders) {
+  const segs = [];
+  let x=sx, y=sy, rdx=dx, rdy=dy, energy=1.0;
+  for (let order=0; order<=S.maxRef; order++) {
+    let tMin=Infinity, hitC=null;
+    for (const c of colliders) {
+      const t = c.type==='seg'
+        ? raySegT(x,y,rdx,rdy,c.x1,c.y1,c.x2,c.y2)
+        : rayArcT(x,y,rdx,rdy,c);
+      if (t!==null && t<tMin) { tMin=t; hitC=c; }
+    }
+    if (!hitC) break;
+    const ex=x+tMin*rdx, ey=y+tMin*rdy;
+    segs.push({ x1:x, y1:y, x2:ex, y2:ey, order, energy });
+    energy *= (1-hitC.alpha);
+    if (energy < 0.004) break;
+    const [nx,ny] = getNormal(hitC,ex,ey,rdx,rdy);
+    const d2=rdx*nx+rdy*ny;
+    rdx=rdx-2*d2*nx; rdy=rdy-2*d2*ny;
+    x=ex+rdx*1e-7; y=ey+rdy*1e-7;
+  }
+  return segs;
+}
+
+function generateRays(src, colliders) {
+  const n=S.numRays, base=src.dir*Math.PI/180, half=(src.da/2)*Math.PI/180, full=src.da>=358;
+  return Array.from({length:n}, (_,i) => {
+    const a = full ? (i/n)*2*Math.PI : (n>1 ? base-half+(i/(n-1))*2*half : base);
+    return castRay(src.x, src.y, Math.cos(a), Math.sin(a), colliders);
+  });
+}
+
+// ─── Receiver hit test ────────────────────────────────────────────────────────
+function segHitsCircle(x1,y1,x2,y2,cx,cy,r) {
+  const dx=x2-x1,dy=y2-y1,fx=x1-cx,fy=y1-cy,a=dx*dx+dy*dy;
+  if (a<1e-12) return fx*fx+fy*fy<=r*r;
+  const b=2*(fx*dx+fy*dy), c=fx*fx+fy*fy-r*r, disc=b*b-4*a*c;
+  if (disc<0) return false;
+  const sq=Math.sqrt(disc), t1=(-b-sq)/(2*a), t2=(-b+sq)/(2*a);
+  return (t1>=0&&t1<=1)||(t2>=0&&t2<=1)||(t1<0&&t2>1);
+}
+
+// ─── Canvas helpers ───────────────────────────────────────────────────────────
+const toC   = (mx,my) => [mx*PX+PAD, my*PX+PAD];
+const toM   = (cx,cy) => [(cx-PAD)/PX, (cy-PAD)/PX];
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const $     = id => document.getElementById(id);
+function hexRgba(hex,a) {
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+function resizeCanvas() {
+  const wrap=$('wrap');
+  PX=Math.min((wrap.clientWidth-PAD*2)/S.roomW, (wrap.clientHeight-PAD*2)/S.roomH, 90);
+  canvas.width=S.roomW*PX+PAD*2; canvas.height=S.roomH*PX+PAD*2;
+}
+
+// ─── Draw preview during interactive creation ─────────────────────────────────
+function drawPreview() {
+  const mp=S.dw.mp, pts=S.dw.pts, m=S.dw.mode;
+  if (!mp) return;
+  ctx.save();
+  const [mpx,mpy]=toC(mp.x,mp.y);
+
+  if (m==='room-poly') {
+    if (pts.length===0) { ctx.beginPath();ctx.arc(mpx,mpy,4,0,Math.PI*2);ctx.fillStyle='rgba(255,107,53,0.5)';ctx.fill(); ctx.restore();return; }
+    ctx.strokeStyle='rgba(255,107,53,0.7)'; ctx.lineWidth=1.5; ctx.setLineDash([5,4]);
+    ctx.beginPath();
+    const [px0,py0]=toC(pts[0][0],pts[0][1]); ctx.moveTo(px0,py0);
+    for (let i=1;i<pts.length;i++) { const[px,py]=toC(pts[i][0],pts[i][1]);ctx.lineTo(px,py); }
+    ctx.lineTo(mpx,mpy); ctx.stroke(); ctx.setLineDash([]);
+    pts.forEach(([vx,vy]) => { const[px,py]=toC(vx,vy);ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fillStyle='#ff6b35';ctx.fill(); });
+    if (pts.length>=3) {
+      const dist=Math.hypot(mp.x-pts[0][0],mp.y-pts[0][1]);
+      if (dist<0.5) { const[fx,fy]=toC(pts[0][0],pts[0][1]);ctx.beginPath();ctx.arc(fx,fy,9,0,Math.PI*2);ctx.strokeStyle='#39d353';ctx.lineWidth=2;ctx.stroke(); }
+    }
+  } else if (m==='line-1') {
+    ctx.beginPath();ctx.arc(mpx,mpy,4,0,Math.PI*2);ctx.fillStyle='rgba(200,200,200,0.5)';ctx.fill();
+  } else if (m==='line-2' && pts.length>0) {
+    const [x1c,y1c]=toC(pts[0][0],pts[0][1]);
+    ctx.strokeStyle='rgba(200,200,200,0.8)';ctx.lineWidth=2;ctx.setLineDash([5,3]);
+    ctx.beginPath();ctx.moveTo(x1c,y1c);ctx.lineTo(mpx,mpy);ctx.stroke();ctx.setLineDash([]);
+    ctx.beginPath();ctx.arc(x1c,y1c,4,0,Math.PI*2);ctx.fillStyle='#c8c8c8';ctx.fill();
+  } else if (m==='arc-1') {
+    ctx.beginPath();ctx.arc(mpx,mpy,5,0,Math.PI*2);ctx.fillStyle='rgba(200,200,200,0.5)';ctx.fill();
+  } else if (m==='arc-2' && pts.length>0) {
+    const [p1x,p1y]=toC(pts[0][0],pts[0][1]);
+    ctx.beginPath();ctx.arc(p1x,p1y,5,0,Math.PI*2);ctx.fillStyle='#c8c8c8';ctx.fill();
+    ctx.strokeStyle='rgba(200,200,200,0.35)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(p1x,p1y);ctx.lineTo(mpx,mpy);ctx.stroke();ctx.setLineDash([]);
+    ctx.beginPath();ctx.arc(mpx,mpy,4,0,Math.PI*2);ctx.fillStyle='rgba(200,200,200,0.5)';ctx.fill();
+  } else if (m==='arc-3' && pts.length>=2) {
+    const [p1x,p1y]=toC(pts[0][0],pts[0][1]);
+    const [p2x,p2y]=toC(pts[1][0],pts[1][1]);
+    const arc=arcFromBow(pts[0][0],pts[0][1],pts[1][0],pts[1][1],mp.x,mp.y);
+    if (arc) {
+      const [ccx,ccy]=toC(arc.cx,arc.cy);
+      ctx.strokeStyle='rgba(200,200,200,0.85)';ctx.lineWidth=2.5;ctx.setLineDash([5,3]);
+      ctx.beginPath();ctx.arc(ccx,ccy,arc.r*PX,arc.a0,arc.a0+arc.span);ctx.stroke();ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle='rgba(200,200,200,0.4)';ctx.lineWidth=1.5;ctx.setLineDash([5,3]);
+      ctx.beginPath();ctx.moveTo(p1x,p1y);ctx.lineTo(p2x,p2y);ctx.stroke();ctx.setLineDash([]);
+    }
+    ctx.beginPath();ctx.arc(p1x,p1y,5,0,Math.PI*2);ctx.fillStyle='#c8c8c8';ctx.fill();
+    ctx.beginPath();ctx.arc(p2x,p2y,5,0,Math.PI*2);ctx.fillStyle='#c8c8c8';ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ─── Main draw ────────────────────────────────────────────────────────────────
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#0d1117'; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  const verts=getRoomVerts();
+
+  // ── Room fill & walls
+  ctx.beginPath();
+  const [vx0,vy0]=toC(verts[0][0],verts[0][1]); ctx.moveTo(vx0,vy0);
+  verts.slice(1).forEach(v => { const[vx,vy]=toC(v[0],v[1]);ctx.lineTo(vx,vy); });
+  ctx.closePath();
+  ctx.fillStyle='#111827'; ctx.fill();
+
+  // Grid (rectangle only)
+  if (S.shape==='rectangle') {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(PAD,PAD,S.roomW*PX,S.roomH*PX); ctx.clip();
+    ctx.strokeStyle='rgba(88,166,255,0.06)'; ctx.lineWidth=0.5;
+    for(let x=0;x<=S.roomW;x++){const cx=x*PX+PAD;ctx.beginPath();ctx.moveTo(cx,PAD);ctx.lineTo(cx,PAD+S.roomH*PX);ctx.stroke();}
+    for(let y=0;y<=S.roomH;y++){const cy=y*PX+PAD;ctx.beginPath();ctx.moveTo(PAD,cy);ctx.lineTo(PAD+S.roomW*PX,cy);ctx.stroke();}
+    ctx.restore();
+  }
+
+  // Room border
+  ctx.beginPath(); ctx.moveTo(vx0,vy0);
+  verts.slice(1).forEach(v => { const[vx,vy]=toC(v[0],v[1]);ctx.lineTo(vx,vy); });
+  ctx.closePath(); ctx.strokeStyle='#30363d'; ctx.lineWidth=2; ctx.stroke();
+
+  // Dimension labels
+  ctx.fillStyle='#484f58'; ctx.font='10px Segoe UI'; ctx.textAlign='center';
+  const [cxL]=toC(S.roomW/2,0); ctx.fillText(`${disp(S.roomW)} ${uLbl()}`,cxL,PAD-7);
+  const [,cyL]=toC(0,S.roomH/2);
+  ctx.save(); ctx.translate(PAD-9,cyL); ctx.rotate(-Math.PI/2);
+  ctx.fillText(`${disp(S.roomH)} ${uLbl()}`,0,0); ctx.restore();
+  ctx.textAlign='left';
+
+  // ── Interior elements
+  for (let ei=0; ei<S.elements.length; ei++) {
+    const el=S.elements[ei];
+    const col=el.role==='reflector' ? '#d0d0d0' : '#cd853f';
+    const lw=ei===S.selEl ? 3.5 : 2.5;
+    ctx.strokeStyle=col; ctx.lineWidth=lw;
+
+    if (el.elType==='line') {
+      const [x1c,y1c]=toC(el.x1,el.y1),[x2c,y2c]=toC(el.x2,el.y2);
+      ctx.beginPath(); ctx.moveTo(x1c,y1c); ctx.lineTo(x2c,y2c); ctx.stroke();
+      [el.x1,el.y1,el.x2,el.y2].forEach((_,j,a)=>{
+        if(j%2===0){ const[px,py]=toC(a[j],a[j+1]);ctx.beginPath();ctx.arc(px,py,3,0,Math.PI*2);ctx.fillStyle=col;ctx.fill(); }
+      });
+      const [lx,ly]=toC((el.x1+el.x2)/2,(el.y1+el.y2)/2);
+      ctx.fillStyle=col; ctx.font='9px Segoe UI'; ctx.fillText(el.label,lx+4,ly-4);
+    } else if (el.elType==='arc') {
+      const [ccx,ccy]=toC(el.cx,el.cy);
+      ctx.beginPath(); ctx.arc(ccx,ccy,el.r*PX,el.a0,el.a0+el.span); ctx.stroke();
+      const midA=el.a0+el.span/2;
+      const [lx,ly]=toC(el.cx+el.r*Math.cos(midA),el.cy+el.r*Math.sin(midA));
+      ctx.fillStyle=col; ctx.font='9px Segoe UI'; ctx.fillText(el.label,lx+4,ly-4);
+    }
+  }
+
+  // Drawing preview
+  if (S.dw.mode!=='idle') drawPreview();
+
+  // ── Rays
+  const colliders=getColliders();
+  let totalRays=0, totalHits=0, anyHitExists=false;
+
+  const allData=S.sources.map(src => {
+    const rays=generateRays(src,colliders);
+    const rayData=rays.map(segs => {
+      const segHits=S.receivers.map(rcv =>
+        segs.map(seg => segHitsCircle(seg.x1,seg.y1,seg.x2,seg.y2,rcv.x,rcv.y,rcv.radius)));
+      const anyHit=segHits.some(rh=>rh.some(Boolean));
+      return {segs,segHits,anyHit};
+    });
+    return {src,rayData};
+  });
+
+  for (const {rayData} of allData) {
+    totalRays+=rayData.length;
+    for (const {segs,segHits,anyHit} of rayData) {
+      if (anyHit) { totalHits++; anyHitExists=true; }
+      if (S.hitsOnly && !anyHit) continue;
+      for (let si=0;si<segs.length;si++) {
+        const seg=segs[si];
+        const isHit=segHits.some(rh=>rh[si]);
+        const col=ORD_COLS[Math.min(seg.order,ORD_COLS.length-1)];
+        const baseA=ORD_ALPHA[Math.min(seg.order,ORD_ALPHA.length-1)];
+        const ef=S.showEnergy ? Math.max(0.04, seg.energy) : 1.0;
+        const [x1c,y1c]=toC(seg.x1,seg.y1),[x2c,y2c]=toC(seg.x2,seg.y2);
+        ctx.beginPath(); ctx.moveTo(x1c,y1c); ctx.lineTo(x2c,y2c);
+        if (S.showHits&&isHit) {
+          ctx.strokeStyle='#ffd700'; ctx.lineWidth=2.5; ctx.globalAlpha=1;
+        } else {
+          ctx.strokeStyle=col; ctx.lineWidth=1; ctx.globalAlpha=baseA*ef;
+        }
+        ctx.stroke();
+      }
+      ctx.globalAlpha=1;
+    }
+  }
+  ctx.globalAlpha=1;
+
+  $('nohits').style.display=(S.hitsOnly&&!anyHitExists)?'block':'none';
+
+  // ── Receivers
+  S.receivers.forEach((rcv,ri) => {
+    const col=RCV_COLS[ri%RCV_COLS.length];
+    const [rcx,rcy]=toC(rcv.x,rcv.y), rPx=Math.max(rcv.radius*PX,6);
+    ctx.beginPath();ctx.arc(rcx,rcy,rPx,0,Math.PI*2);
+    ctx.fillStyle=hexRgba(col,0.08);ctx.fill();
+    ctx.strokeStyle=col;ctx.lineWidth=ri===S.selRcv?2:1.5;
+    ctx.setLineDash([5,3]);ctx.stroke();ctx.setLineDash([]);
+    ctx.beginPath();ctx.arc(rcx,rcy,4,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+    ctx.fillStyle=col;ctx.font='bold 11px Segoe UI';ctx.fillText(`R${ri+1}`,rcx+7,rcy-7);
+  });
+
+  // ── Sources
+  S.sources.forEach((src,si) => {
+    const col=SRC_COLS[si%SRC_COLS.length];
+    const [scx,scy]=toC(src.x,src.y);
+    if (src.da<358) {
+      const baseR=src.dir*Math.PI/180, halfA=(src.da/2)*Math.PI/180;
+      ctx.beginPath();ctx.moveTo(scx,scy);ctx.arc(scx,scy,1.8*PX,baseR-halfA,baseR+halfA);ctx.closePath();
+      ctx.fillStyle=hexRgba(col,0.10);ctx.fill();
+      ctx.strokeStyle=hexRgba(col,0.4);ctx.lineWidth=1;ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);
+    }
+    const aR=src.dir*Math.PI/180;
+    ctx.beginPath();ctx.moveTo(scx,scy);ctx.lineTo(scx+Math.cos(aR)*0.8*PX,scy+Math.sin(aR)*0.8*PX);
+    ctx.strokeStyle=hexRgba(col,0.85);ctx.lineWidth=2;ctx.stroke();
+    ctx.beginPath();ctx.arc(scx,scy,7,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+    ctx.strokeStyle=si===S.selSrc?'rgba(255,255,255,0.8)':'rgba(255,255,255,0.3)';
+    ctx.lineWidth=si===S.selSrc?2:1;ctx.stroke();
+    ctx.fillStyle=col;ctx.font='bold 11px Segoe UI';ctx.fillText(`S${si+1}`,scx+9,scy-7);
+  });
+
+  // ── Stats
+  const pct=totalRays>0?Math.round(totalHits/totalRays*100):0;
+  const bandLabel=S.viewBand>=1000?S.viewBand/1000+'kHz':S.viewBand+'Hz';
+  $('stats').innerHTML=
+    `Sources: <strong>${S.sources.length}</strong> &nbsp; Receivers: <strong>${S.receivers.length}</strong><br>`+
+    `Total rays: <strong>${totalRays}</strong><br>`+
+    `Hitting a receiver: <strong>${totalHits}</strong> (${pct}%)<br>`+
+    (S.absMode==='detailed'?`Band: <strong>${bandLabel}</strong> &nbsp; `:'') +
+    `Wall α: <strong>${wallAlpha().toFixed(2)}</strong>`;
+
+  buildLegend();
+}
+
+// ─── Legend ───────────────────────────────────────────────────────────────────
+function buildLegend() {
+  const el=$('legend'); el.innerHTML='';
+  for (let i=0;i<=S.maxRef;i++) {
+    const d=document.createElement('div'); d.className='li';
+    d.innerHTML=`<div class="ll" style="background:${ORD_COLS[i]};opacity:${ORD_ALPHA[i]}"></div><span>${ORD_LABELS[i]} ${i>0?'Reflection':'Sound'}</span>`;
+    el.appendChild(d);
+  }
+}
+
+// ─── Absorption UI ────────────────────────────────────────────────────────────
+function buildAbsUI() {
+  $('bandBtns').innerHTML=BANDS.map((b,i)=>
+    `<button class="bbtn${b===S.viewBand?' active':''}" onclick="setViewBand(${b})">${BLBLS[i]}</button>`
+  ).join('');
+  $('bandInputs').innerHTML=BANDS.map((b,i)=>
+    `<div class="brow"><span>${BLBLS[i]}<span style="font-size:9px;color:#484f58">Hz</span></span>
+     <input class="balpha" type="number" value="${S.detAlpha[b]}" min="0" max="1" step="0.01" oninput="onBandAlpha(${b},this)"></div>`
+  ).join('');
+}
+
+function onAbsMode(mode) {
+  S.absMode=mode;
+  $('absSimple').style.display   =mode==='simple'  ?'block':'none';
+  $('absDetailed').style.display =mode==='detailed'?'block':'none';
+  if (mode==='detailed') buildAbsUI();
+  draw();
+}
+
+function setViewBand(b) {
+  S.viewBand=b; buildAbsUI(); draw();
+}
+function onSimAlpha(el)       { S.simAlpha=parseFloat(el.value); $('simAlphaVal').textContent=S.simAlpha.toFixed(2); draw(); }
+function onBandAlpha(band,el) { S.detAlpha[band]=parseFloat(el.value)||0; draw(); }
+
+// ─── Entity list renderers ────────────────────────────────────────────────────
+function renderSrcList() {
+  const el=$('srcList'); el.innerHTML='';
+  S.sources.forEach((src,i) => {
+    const col=SRC_COLS[i%SRC_COLS.length];
+    const isP=S.placeMode?.type==='src'&&S.placeMode?.idx===i;
+    const d=document.createElement('div');
+    d.className=`eitem${i===S.selSrc?' sel':''}`;
+    d.onclick=()=>{ S.selSrc=i; renderSrcList(); };
+    d.innerHTML=`<div class="edot" style="background:${col}"></div>
+      <span class="elabel">S${i+1}</span>
+      <span class="epos">${disp(src.x).toFixed(1)}, ${disp(src.y).toFixed(1)} ${uLbl()}</span>
+      <button class="tbtn place${isP?' on':''}" onclick="event.stopPropagation();togglePlace('src',${i})">${isP?'▶ click':'Place'}</button>
+      ${S.sources.length>1?`<button class="tbtn" onclick="event.stopPropagation();removeSrc(${i})">✕</button>`:''}`;
+    el.appendChild(d);
+  });
+  $('btnAddSrc').disabled=S.sources.length>=4;
+  const src=S.sources[S.selSrc];
+  if (src) {
+    $('srcCtrlTitle').textContent=`Source ${S.selSrc+1} Settings`;
+    $('sdir').value=src.dir; $('sdirVal').textContent=src.dir+'°';
+    $('sda').value=src.da;   $('sdaVal').textContent=src.da+'°';
+  }
+}
+
+function renderRcvList() {
+  const el=$('rcvList'); el.innerHTML='';
+  S.receivers.forEach((rcv,i) => {
+    const col=RCV_COLS[i%RCV_COLS.length];
+    const isP=S.placeMode?.type==='rcv'&&S.placeMode?.idx===i;
+    const d=document.createElement('div');
+    d.className=`eitem${i===S.selRcv?' sel':''}`;
+    d.onclick=()=>{ S.selRcv=i; renderRcvList(); refreshRcvRad(); };
+    d.innerHTML=`<div class="edot" style="background:${col}"></div>
+      <span class="elabel">R${i+1}</span>
+      <span class="epos">${disp(rcv.x).toFixed(1)}, ${disp(rcv.y).toFixed(1)} ${uLbl()}</span>
+      <button class="tbtn place${isP?' on':''}" onclick="event.stopPropagation();togglePlace('rcv',${i})">${isP?'▶ click':'Place'}</button>
+      ${S.receivers.length>1?`<button class="tbtn" onclick="event.stopPropagation();removeRcv(${i})">✕</button>`:''}`;
+    el.appendChild(d);
+  });
+  $('btnAddRcv').disabled=S.receivers.length>=4;
+  const rcv=S.receivers[S.selRcv];
+  if (rcv) { $('rcvCtrlTitle').textContent=`Receiver ${S.selRcv+1} Settings`; $('rrad').value=rcv.radius; refreshRcvRad(); }
+}
+
+function renderElList() {
+  const el=$('elList'); el.innerHTML='';
+  if (S.elements.length===0) {
+    el.innerHTML='<div style="font-size:10px;color:#484f58;text-align:center;padding:6px">No elements added</div>';
+    $('elCtrl').style.display='none'; return;
+  }
+  S.elements.forEach((e,i) => {
+    const col=e.role==='reflector'?'#d0d0d0':'#cd853f';
+    const d=document.createElement('div');
+    d.className=`eitem${i===S.selEl?' sel':''}`;
+    d.onclick=()=>{ S.selEl=i; renderElList(); };
+    d.innerHTML=`<div class="edot" style="background:${col}"></div>
+      <span class="epos" style="flex:1">${e.label}</span>
+      <span style="font-size:10px;color:#484f58;margin-right:4px">α=${elemAlpha(e).toFixed(2)}</span>
+      <button class="tbtn" onclick="event.stopPropagation();removeEl(${i})">✕</button>`;
+    el.appendChild(d);
+  });
+  const selE=S.elements[S.selEl];
+  if (selE && S.selEl>=0) {
+    $('elCtrl').style.display='block';
+    $('elCtrlTitle').textContent=selE.label;
+    $('elAlpha').value=selE.alpha;
+    $('elAlphaVal').textContent=selE.alpha.toFixed(2);
+  } else { $('elCtrl').style.display='none'; }
+}
+
+function refreshRcvRad() {
+  const rcv=S.receivers[S.selRcv];
+  if (rcv) $('rradVal').textContent=disp(rcv.radius).toFixed(1)+uLbl();
+}
+
+// ─── Entity management ────────────────────────────────────────────────────────
+const clampEntities = () => {
+  S.sources.forEach(s=>{s.x=clamp(s.x,0.1,S.roomW-0.1);s.y=clamp(s.y,0.1,S.roomH-0.1);});
+  S.receivers.forEach(r=>{r.x=clamp(r.x,0.1,S.roomW-0.1);r.y=clamp(r.y,0.1,S.roomH-0.1);});
+};
+
+function addSource()   { if(S.sources.length>=4)return; S.sources.push({id:Date.now(),x:S.roomW/2,y:S.roomH/2,dir:0,da:360}); S.selSrc=S.sources.length-1; renderSrcList(); draw(); }
+function removeSrc(i)  { if(S.sources.length<=1)return; S.sources.splice(i,1); S.selSrc=Math.min(S.selSrc,S.sources.length-1); if(S.placeMode?.type==='src')S.placeMode=null; renderSrcList(); updateSB(); draw(); }
+function addReceiver() { if(S.receivers.length>=4)return; S.receivers.push({id:Date.now(),x:S.roomW*0.65,y:S.roomH*0.5,radius:0.5}); S.selRcv=S.receivers.length-1; renderRcvList(); draw(); }
+function removeRcv(i)  { if(S.receivers.length<=1)return; S.receivers.splice(i,1); S.selRcv=Math.min(S.selRcv,S.receivers.length-1); if(S.placeMode?.type==='rcv')S.placeMode=null; renderRcvList(); updateSB(); draw(); }
+function removeEl(i)   { S.elements.splice(i,1); S.selEl=Math.min(S.selEl,S.elements.length-1); renderElList(); draw(); }
+
+function defElAlphaByBand(role) {
+  return role==='absorber'
+    ? {63:0.30,125:0.45,250:0.60,500:0.70,1000:0.80,2000:0.85,4000:0.90}
+    : {63:0.02,125:0.03,250:0.04,500:0.05,1000:0.05,2000:0.04,4000:0.03};
+}
+
+function addLineElement(x1,y1,x2,y2,role) {
+  const n=S.elements.length+1;
+  S.elements.push({ id:Date.now(), elType:'line', x1,y1,x2,y2, role,
+    alpha: role==='absorber'?0.60:0.05, alphaByBand:defElAlphaByBand(role),
+    label:`${role==='absorber'?'Absorber':'Reflector'} ${n}` });
+  S.selEl=S.elements.length-1; renderElList(); draw();
+}
+
+function addArcElement(p1, p2, bowPt, role) {
+  const arc = arcFromBow(p1[0],p1[1], p2[0],p2[1], bowPt[0],bowPt[1]);
+  if (!arc) return;
+  const n=S.elements.length+1;
+  S.elements.push({ id:Date.now(), elType:'arc',
+    cx:arc.cx, cy:arc.cy, r:arc.r, a0:arc.a0, span:arc.span, role,
+    alpha: role==='absorber'?0.60:0.05, alphaByBand:defElAlphaByBand(role),
+    label:`Arc ${role==='absorber'?'Absorber':'Reflector'} ${n}` });
+  S.selEl=S.elements.length-1; renderElList(); draw();
+}
+
+// ─── Custom room drawing ──────────────────────────────────────────────────────
+function startDrawRoom() {
+  cancelDraw();
+  S.dw={ mode:'room-poly', pts:[], role:null, elType:null, mp:null };
+  canvas.style.cursor='crosshair';
+  $('btnDrawRoom').classList.add('on');
+  updateSB();
+}
+
+function closeCustomRoom() {
+  if (S.dw.pts.length<3) return;
+  S.customVerts=S.dw.pts.map(p=>[...p]);
+  S.dw={ mode:'idle', pts:[], role:null, elType:null, mp:null };
+  canvas.style.cursor='default';
+  $('btnDrawRoom').classList.remove('on');
+  $('customHint').textContent='Shape saved. Click "Draw Room" to redraw.';
+  updateSB(); resizeCanvas(); clampEntities(); draw();
+}
+
+// ─── Interior element drawing ─────────────────────────────────────────────────
+function startAddEl(elType, role) {
+  cancelDraw();
+  S.dw={ mode:`${elType}-1`, pts:[], role, elType, mp:null };
+  canvas.style.cursor='crosshair';
+  const id=`elbtn-${elType}-${role}`;
+  document.querySelectorAll('.el-btn').forEach(b=>b.classList.remove('on'));
+  $(id)?.classList.add('on');
+  updateSB();
+}
+
+// ─── Place mode ───────────────────────────────────────────────────────────────
+function togglePlace(type, idx) {
+  if (S.placeMode?.type===type&&S.placeMode?.idx===idx) {
+    S.placeMode=null; canvas.style.cursor='default';
+  } else {
+    cancelDraw();
+    S.placeMode={type,idx};
+    if(type==='src') S.selSrc=idx; else S.selRcv=idx;
+    canvas.style.cursor='crosshair';
+  }
+  renderSrcList(); renderRcvList(); updateSB();
+}
+
+function cancelDraw() {
+  S.dw={ mode:'idle', pts:[], role:null, elType:null, mp:S.dw?.mp||null };
+  S.placeMode=null; canvas.style.cursor='default';
+  document.querySelectorAll('.el-btn').forEach(b=>b.classList.remove('on'));
+  $('btnDrawRoom')?.classList.remove('on');
+  renderSrcList(); renderRcvList(); updateSB();
+}
+
+// ─── Status bar ───────────────────────────────────────────────────────────────
+function updateSB() {
+  const bar=$('statusbar'), m=S.dw.mode;
+  let msg='';
+  const cancBtn=`<button onclick="cancelDraw()" style="margin-left:8px;padding:2px 8px;border:1px solid #484f58;background:transparent;color:#8b949e;border-radius:3px;cursor:pointer;font-size:10px;">Esc / Cancel</button>`;
+  const closeBtn=`<button onclick="closeCustomRoom()" style="margin-left:6px;padding:2px 8px;border:1px solid #39d353;background:transparent;color:#39d353;border-radius:3px;cursor:pointer;font-size:10px;">✓ Close Shape</button>`;
+  if (S.placeMode) {
+    msg=`Click in room to place ${S.placeMode.type==='src'?'S':'R'}${S.placeMode.idx+1} ${cancBtn}`;
+  } else {
+    const msgs={ 'room-poly':'Click to add vertices. Click near start point to close.', 'line-1':'Click to place line start point', 'line-2':'Click to place line end point',
+'arc-1':'Click to place arc endpoint 1',
+'arc-2':'Click to place arc endpoint 2',
+'arc-3':'Move mouse to shape arc — click to confirm' };
+    if (msgs[m]) {
+      msg=msgs[m]+cancBtn;
+      if(m==='room-poly'&&S.dw.pts.length>=3) msg+=closeBtn;
+    }
+  }
+  if (msg) { bar.innerHTML=msg; bar.style.display='block'; bar.style.pointerEvents='none'; bar.querySelectorAll('button').forEach(b=>b.style.pointerEvents='all'); }
+  else       { bar.style.display='none'; }
+}
+
+// ─── Canvas events ────────────────────────────────────────────────────────────
+canvas.addEventListener('mousemove', e => {
+  const rect=canvas.getBoundingClientRect();
+  const [mx,my]=toM(e.clientX-rect.left,e.clientY-rect.top);
+  S.dw.mp={ x:mx, y:my };
+
+  if (S.drag.active) {
+    const x=clamp(mx,0.05,S.roomW-0.05), y=clamp(my,0.05,S.roomH-0.05);
+    if (S.drag.type==='src') { S.sources[S.drag.idx].x=x; S.sources[S.drag.idx].y=y; renderSrcList(); }
+    else { S.receivers[S.drag.idx].x=x; S.receivers[S.drag.idx].y=y; renderRcvList(); }
+    draw(); return;
+  }
+
+  if (S.dw.mode==='idle' && !S.placeMode) {
+    const SNAP=12/PX;
+    const over=S.sources.some(s=>Math.hypot(mx-s.x,my-s.y)<SNAP)||
+               S.receivers.some(r=>Math.hypot(mx-r.x,my-r.y)<SNAP);
+    canvas.style.cursor=over?'grab':'default';
+  }
+
+  if (S.dw.mode!=='idle'||S.placeMode) draw();
+});
+
+canvas.addEventListener('mousedown', e => {
+  if (S.dw.mode!=='idle'||S.placeMode) return;
+  const rect=canvas.getBoundingClientRect();
+  const [mx,my]=toM(e.clientX-rect.left,e.clientY-rect.top);
+  const SNAP=12/PX;
+  for (let i=0;i<S.sources.length;i++) {
+    if (Math.hypot(mx-S.sources[i].x,my-S.sources[i].y)<SNAP) {
+      S.drag={active:true,type:'src',idx:i}; S.selSrc=i;
+      canvas.style.cursor='grabbing'; renderSrcList(); e.preventDefault(); return;
+    }
+  }
+  for (let i=0;i<S.receivers.length;i++) {
+    if (Math.hypot(mx-S.receivers[i].x,my-S.receivers[i].y)<SNAP) {
+      S.drag={active:true,type:'rcv',idx:i}; S.selRcv=i;
+      canvas.style.cursor='grabbing'; renderRcvList(); e.preventDefault(); return;
+    }
+  }
+});
+
+canvas.addEventListener('mouseup', e => {
+  if (!S.drag.active) return;
+  S.drag={active:false,type:null,idx:-1};
+  const rect=canvas.getBoundingClientRect();
+  const [mx,my]=toM(e.clientX-rect.left,e.clientY-rect.top);
+  const SNAP=12/PX;
+  const over=S.sources.some(s=>Math.hypot(mx-s.x,my-s.y)<SNAP)||
+             S.receivers.some(r=>Math.hypot(mx-r.x,my-r.y)<SNAP);
+  canvas.style.cursor=over?'grab':'default';
+});
+
+canvas.addEventListener('click', e => {
+  const rect=canvas.getBoundingClientRect();
+  const [mx,my]=toM(e.clientX-rect.left,e.clientY-rect.top);
+  const x=clamp(mx,0.02,S.roomW-0.02), y=clamp(my,0.02,S.roomH-0.02);
+  const m=S.dw.mode;
+  if (S.drag.active) return; // ignore click at end of drag
+  if (S.placeMode) {
+    const {type,idx}=S.placeMode;
+    if(type==='src'){S.sources[idx].x=x;S.sources[idx].y=y;}
+    else{S.receivers[idx].x=x;S.receivers[idx].y=y;}
+    S.placeMode=null; canvas.style.cursor='default';
+    renderSrcList(); renderRcvList(); updateSB(); draw(); return;
+  }
+
+  if (m==='idle') return;
+
+  // Room polygon
+  if (m==='room-poly') {
+    if (S.dw.pts.length>=3&&Math.hypot(x-S.dw.pts[0][0],y-S.dw.pts[0][1])<0.5) { closeCustomRoom(); return; }
+    S.dw.pts.push([x,y]); updateSB(); draw(); return;
+  }
+
+  // Line element
+  if (m==='line-1') { S.dw.pts=[[x,y]]; S.dw.mode='line-2'; updateSB(); draw(); return; }
+  if (m==='line-2') {
+    addLineElement(S.dw.pts[0][0],S.dw.pts[0][1],x,y,S.dw.role);
+    S.dw.mode='idle'; S.dw.pts=[]; document.querySelectorAll('.el-btn').forEach(b=>b.classList.remove('on'));
+    canvas.style.cursor='default'; updateSB(); return;
+  }
+
+  // Arc element
+  if (m==='arc-1') { S.dw.pts=[[x,y]]; S.dw.mode='arc-2'; updateSB(); draw(); return; }
+  if (m==='arc-2') { S.dw.pts.push([x,y]); S.dw.mode='arc-3'; updateSB(); draw(); return; }
+  if (m==='arc-3') {
+    const bp=S.dw.mp||{x,y};
+    addArcElement(S.dw.pts[0], S.dw.pts[1], [bp.x,bp.y], S.dw.role);
+    S.dw.mode='idle'; S.dw.pts=[]; document.querySelectorAll('.el-btn').forEach(b=>b.classList.remove('on'));
+    canvas.style.cursor='default'; updateSB(); return;
+  }
+});
+
+// ESC to cancel
+document.addEventListener('keydown', e => { if(e.key==='Escape') cancelDraw(); });
+
+// ─── Control handlers ─────────────────────────────────────────────────────────
+function onShapeChange() {
+  S.shape=$('shapeSelect').value;
+  $('customUI').style.display=S.shape==='custom'?'block':'none';
+  clampEntities(); resizeCanvas(); draw();
+}
+function onDim(dim,el) {
+  const v=fromD(parseFloat(el.value)||12);
+  if(dim==='W') S.roomW=v; else S.roomH=v;
+  clampEntities(); resizeCanvas(); renderSrcList(); renderRcvList(); draw();
+}
+function onSDir(el)   { S.sources[S.selSrc].dir=parseInt(el.value);  $('sdirVal').textContent=el.value+'°'; draw(); }
+function onSDA(el)    { S.sources[S.selSrc].da=parseInt(el.value);   $('sdaVal').textContent=el.value+'°';  draw(); }
+function onNR(el)     { S.numRays=parseInt(el.value); $('nrVal').textContent=el.value; draw(); }
+function onMR(el)     { S.maxRef=parseInt(el.value);  $('mrVal').textContent=el.value; buildLegend(); draw(); }
+function onRRad(el)   { S.receivers[S.selRcv].radius=parseFloat(el.value); refreshRcvRad(); draw(); }
+function onElAlpha(el){ const e=S.elements[S.selEl]; if(!e)return; e.alpha=parseFloat(el.value); $('elAlphaVal').textContent=e.alpha.toFixed(2); draw(); }
+function onCB(key,el) { S[key]=el.checked; draw(); }
+
+window.addEventListener('resize', () => { resizeCanvas(); draw(); });
+
+function resetAll() {
+  cancelDraw();
+  S.sources=[{id:1,x:S.roomW*0.25,y:S.roomH/2,dir:0,da:360}];
+  S.receivers=[{id:1,x:S.roomW*0.75,y:S.roomH/2,radius:0.5}];
+  S.elements=[];
+  S.selSrc=0; S.selRcv=0; S.selEl=-1;
+  S.numRays=120; S.maxRef=5;
+  S.showEnergy=true; S.showHits=false; S.hitsOnly=false;
+  $('nr').value=120; $('nrVal').textContent='120';
+  $('mr').value=5;   $('mrVal').textContent='5';
+  $('cbEnergy').checked=true; $('cbHits').checked=false; $('cbOnly').checked=false;
+  renderSrcList(); renderRcvList(); renderElList(); draw();
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+resizeCanvas();
+renderSrcList();
+renderRcvList();
+renderElList();
+draw();
+</script>
+</body>
+</html>
